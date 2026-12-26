@@ -1,6 +1,6 @@
 Gem::Specification.new do |s|
   s.name        = "kkiapay"
-  s.version     = "0.0.1"
+  s.version     = "0.0.2"
   s.summary     = "KKiaPay Ruby SDK"
   s.description = "KKiaPay Ruby SDK"
   s.authors     = ["KKiaPay"]
@@ -9,4 +9,5 @@ Gem::Specification.new do |s|
   s.homepage    =
     "https://rubygems.org/gems/kkiapay"
   s.license       = "MIT"
+  s.required_ruby_version = ">= 2.5"
 end
