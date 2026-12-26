@@ -1,27 +1,13 @@
 require "net/http"
-require "net/https"
 require "json"
 require "uri"
 
-BASE_URL = "https://api.kkiapay.me"
-SANDBOX_URL = "https://api-sandbox.kkiapay.me"
-
-def make_request(uri, transaction_id, headers)
-    begin
-        https = Net::HTTP.new(uri.host,uri.port)
-        https.use_ssl = true
-        req = Net::HTTP::Post.new(uri.path, initheader=headers)
-        req.body = {
-            "transactionId" => transaction_id
-        }.to_json
-        res = https.request(req)
-        res.body
-    rescue e
-        e
-    end
-end
-
 class Kkiapay
+    BASE_URL = "https://api.kkiapay.me"
+    SANDBOX_URL = "https://api-sandbox.kkiapay.me"
+
+    # Raised when the API cannot be reached: the outcome of the call is unknown.
+    class Error < StandardError; end
 
     def initialize(public_key, private_key, secret, sandbox=false)
         @headers =  {
@@ -35,21 +21,34 @@ class Kkiapay
         @url = sandbox ? SANDBOX_URL : BASE_URL
     end
 
+    # Returns the JSON body sent by the API, as a string.
+    # Before delivering, check status == "SUCCESS", the amount, that the transaction
+    # belongs to your order, and that it has not already been used.
     def verify_transaction(transaction_id)
-        transaction_url = URI.parse(@url + "/api/v1/transactions/status")
-        response = make_request(transaction_url, transaction_id, @headers)
-        response
+        post("/api/v1/transactions/status", { "transactionId" => transaction_id })
     end
 
     def refund_transaction(transaction_id)
-        transaction_url = URI.parse(@url + "/api/v1/transactions/revert")
-        response = make_request(transaction_url, transaction_id, @headers)
-        response
+        post("/api/v1/transactions/revert", { "transactionId" => transaction_id })
     end
 
     def setup_payout(options)
-        transaction_url = URI.parse(@url + "/merchant/payouts/schedule")
-        response = make_request(transaction_url, transaction_id, @headers)
-        response
+        post("/merchant/payouts/schedule", options)
+    end
+
+    private
+
+    def post(path, body)
+        uri = URI.parse(@url + path)
+        https = Net::HTTP.new(uri.host, uri.port)
+        https.use_ssl = true
+        https.open_timeout = 10
+        https.read_timeout = 30
+        https.max_retries = 0
+        req = Net::HTTP::Post.new(uri.path, @headers)
+        req.body = body.to_json
+        https.request(req).body
+    rescue SystemCallError, SocketError, IOError, Timeout::Error, OpenSSL::SSL::SSLError => e
+        raise Error, "kkiapay API unreachable: #{e.message}"
     end
 end
